@@ -162,12 +162,14 @@ export class CacheSimulator {
   private sets: CacheSlot[][];
   private counts: CacheStats = emptyStats();
   private random = mulberry32(RANDOM_SEED);
-  private seenBlocks = new Set<number>();
-  private filledBlocks = 0;
+  private shadow: CacheSimulator | null;
 
   constructor(config: CacheConfig) {
     this.config = normalizeCacheConfig(config);
     this.sets = emptySets(this.config);
+    this.shadow = this.config.numWays < this.config.numBlocks
+      ? new CacheSimulator({ ...this.config, type: 'fully-associative', numWays: this.config.numBlocks })
+      : null;
   }
 
   get accessCount(): number {
@@ -178,8 +180,7 @@ export class CacheSimulator {
     this.sets = emptySets(this.config);
     this.counts = emptyStats();
     this.random = mulberry32(RANDOM_SEED);
-    this.seenBlocks = new Set();
-    this.filledBlocks = 0;
+    this.shadow?.reset();
     this.lastAccess = null;
   }
 
@@ -189,6 +190,7 @@ export class CacheSimulator {
     const { policy } = this.config;
     const hitWay = set.findIndex((slot) => slot.valid && slot.tag === breakdown.tag);
     this.counts.accesses += 1;
+    const shadowHit = this.shadow ? this.shadow.access(address, pc).hit : false;
 
     let result: AccessResult;
     if (hitWay !== -1) {
@@ -197,17 +199,16 @@ export class CacheSimulator {
       result = { breakdown, hit: true, way: hitWay, evictedTag: null, missKind: null };
     } else {
       this.counts.misses += 1;
-      const missKind: MissKind = !this.seenBlocks.has(breakdown.blockNumber)
-        ? 'compulsory'
-        : this.filledBlocks === this.config.numBlocks
-          ? 'capacity'
-          : 'conflict';
-      this.counts[missKind] += 1;
       const emptyWay = set.findIndex((slot) => !slot.valid);
+      const missKind: MissKind = emptyWay !== -1
+        ? 'compulsory'
+        : shadowHit
+          ? 'conflict'
+          : 'capacity';
+      this.counts[missKind] += 1;
       const way = emptyWay !== -1 ? emptyWay : this.pickVictim(set);
       const evictedTag = set[way].valid ? set[way].tag : null;
       if (evictedTag !== null) this.counts.evictions += 1;
-      else this.filledBlocks += 1;
       set[way] = {
         valid: true,
         tag: breakdown.tag,
@@ -216,7 +217,6 @@ export class CacheSimulator {
       result = { breakdown, hit: false, way, evictedTag, missKind };
     }
 
-    this.seenBlocks.add(breakdown.blockNumber);
     this.lastAccess = { pc, result };
     return result;
   }
@@ -244,11 +244,11 @@ export function describeMissKind(result: AccessResult, config: CacheConfig): str
   const where = config.type === 'direct-mapped' ? `index ${index}` : `set ${index}`;
   switch (result.missKind) {
     case 'compulsory':
-      return `Compulsory miss: block ${blockNumber} has never been accessed before, so no cache could have held it.`;
+      return `Compulsory miss: block ${blockNumber} was not cached and ${where} had a free slot, so nothing needed to be evicted.`;
     case 'capacity':
-      return `Capacity miss: block ${blockNumber} was cached earlier but evicted, and every block in the cache is in use - the cache is too small for the working set.`;
+      return `Capacity miss: block ${blockNumber} was not cached and ${where} was full, so a block was evicted. A fully associative cache of the same size would also have missed - the cache is too small for the working set.`;
     case 'conflict':
-      return `Conflict miss: block ${blockNumber} was cached earlier but evicted because ${where} is full, even though other blocks in the cache are still empty.`;
+      return `Conflict miss: block ${blockNumber} was not cached and ${where} was full, so a block was evicted. A fully associative cache of the same size would have hit - the block was lost to how addresses map into the cache.`;
     default:
       return '';
   }
