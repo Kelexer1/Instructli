@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, File, FileDown, FileUp, Play, RotateCcw, StepForward } from 'lucide-react';
-import { recordAnalyticsVisit } from '@/src/utils/analytics';
 import CodeEditor from '@/components/sandbox/CodeEditor';
 import DisassemblyPane from '@/components/sandbox/DisassemblyPane';
 import RegisterPane from '@/components/sandbox/RegisterPane';
@@ -124,10 +123,6 @@ export default function SandboxModule() {
   }
 
   useEffect(() => {
-    recordAnalyticsVisit('sandbox');
-  }, []);
-
-  useEffect(() => {
     setWasmRetireListener((event) => {
       countersRef.current.instructions += 1;
       if (event.redirected) countersRef.current.redirects += 1;
@@ -223,7 +218,6 @@ export default function SandboxModule() {
       await engine.step(env);
       setPipelineResults([...engine.history]);
       setPipelineStats(engine.stats);
-      setStatus(`Advanced the pipelined processor to cycle ${engine.cycles}.`);
     } catch (error) {
       if (error instanceof PipelineBlockedError) {
         setStatus(waitingForInput
@@ -386,7 +380,6 @@ export default function SandboxModule() {
       setBreakpointAddresses(new Set());
       setAssemblyState('current');
       setLoaded(false);
-      setStatus('Assembly is up to date.');
     } catch (error) {
       setAssemblyState('outdated');
       setStatus(error instanceof Error ? error.message : 'Assembly failed.');
@@ -416,7 +409,6 @@ export default function SandboxModule() {
       resetExecutionCounters();
       blockedActionRef.current = null;
       setLoaded(true);
-      setStatus('Program loaded. Ready to run.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'The program could not be loaded.');
     } finally {
@@ -541,8 +533,8 @@ export default function SandboxModule() {
       } else if (stopReason === WASM_STOP_EXITED) {
         const exitCode = await readWasmExitCode();
         setStatus(`Program exited with code ${exitCode}.`);
-      } else {
-        setStatus('Execution stopped.');
+      } else if (stopReason === WASM_STOP_WAITING_INPUT) {
+        setStatus('The program is waiting for input. Enter it in the terminal to continue.');
       }
       return { stopReason, executedAddress, currentAddress };
     } catch (error) {
@@ -559,7 +551,6 @@ export default function SandboxModule() {
       const nextRegisters = await readWasmRegisters();
       setRegisters(nextRegisters);
       setChangedRegisters(new Set());
-      setStatus(`Updated x${registerNumber}.`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'The register could not be updated.');
     }
@@ -587,7 +578,6 @@ export default function SandboxModule() {
     if (!file) return;
     try {
       updateSource(await file.text());
-      setStatus(`Loaded ${file.name} into the editor.`);
     } catch {
       setStatus('The selected file could not be read.');
     }
@@ -627,8 +617,8 @@ export default function SandboxModule() {
               <StepForward size={15} /> Cycle
             </button>
           </div>
+          {status && <p role="status" title={status} className="min-w-0 flex-1 truncate text-xs text-gray-500">{status}</p>}
         </div>
-        {status && <p role="status" className="mb-3 text-right text-xs text-gray-500">{status}</p>}
         {/* Sandbox Environment */}
         <div className='flex min-h-0 h-full flex-1 flex-row'>
           {/* Editor Pane */}
@@ -677,8 +667,6 @@ export default function SandboxModule() {
                       instructions={instructions}
                       justExecutedAddress={justExecutedAddress}
                       nextAddress={nextAddress}
-                      onGoToJustExecuted={() => setStatus('Showing the instruction that just executed.')}
-                      onGoToNext={() => setStatus('Showing the next instruction to execute.')}
                       breakpoints={breakpointAddresses}
                       onToggleBreakpoint={(address) => {
                         void toggleBreakpointAddress(address).catch((error) =>

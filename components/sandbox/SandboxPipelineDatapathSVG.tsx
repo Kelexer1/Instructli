@@ -26,6 +26,15 @@ type PipelineDatapathSVGProps = {
   onSegmentClickWB?: (key: keyof WBPath) => void;
 };
 
+const STAGE_LABEL_BOXES: { stage: "IF" | "ID" | "EX" | "MEM" | "WB"; x: number; fill: string }[] = [
+  { stage: "IF", x: 60, fill: "#f3f4f6" },
+  { stage: "ID", x: 300, fill: "#f3f4f6" },
+  { stage: "EX", x: 505, fill: "#f3f4f6" },
+  { stage: "MEM", x: 690, fill: "#f3f4f6" },
+  { stage: "WB", x: 855, fill: "#f2f4f6" },
+];
+const STAGE_LABEL_TEXT_WIDTH = 124;
+
 export default function PipelineDatapathSVG({
   getIFColour,
   getIDColour,
@@ -51,6 +60,7 @@ export default function PipelineDatapathSVG({
 }: PipelineDatapathSVGProps) {
   const [hoverHeight, setHoverHeight] = React.useState(160);
   const hoverContentRef = React.useRef<HTMLDivElement>(null);
+  const clipIdPrefix = `stage-label-clip-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const hover = (label: string) => onBlockHover?.(label);
   const unhover = () => onBlockHover?.(null);
 
@@ -478,26 +488,28 @@ export default function PipelineDatapathSVG({
         {/* PIPELINE STAGE LABEL BOXES */}
         {!hideStageLabels && (
           <>
-            <g>
-              <rect x="60" y="10" width="140" height="20" fill="#f3f4f6" rx="6" />
-              <text fill={stageColors?.IF ?? "#374151"} xmlSpace="preserve" style={{ whiteSpace: "pre", fontFamily: "monospace", fontWeight: 600, fontSize: 13, letterSpacing: "0em" }} x="70" y="25">{stageLabels?.IF ?? ""}</text>
-            </g>
-            <g>
-              <rect x="300" y="10" width="140" height="20" fill="#f3f4f6" rx="6" />
-              <text fill={stageColors?.ID ?? "#374151"} xmlSpace="preserve" style={{ whiteSpace: "pre", fontFamily: "monospace", fontWeight: 600, fontSize: 13, letterSpacing: "0em" }} x="310" y="25">{stageLabels?.ID ?? ""}</text>
-            </g>
-            <g>
-              <rect x="505" y="10" width="140" height="20" fill="#f3f4f6" rx="6" />
-              <text fill={stageColors?.EX ?? "#374151"} xmlSpace="preserve" style={{ whiteSpace: "pre", fontFamily: "monospace", fontWeight: 600, fontSize: 13, letterSpacing: "0em" }} x="515" y="25">{stageLabels?.EX ?? ""}</text>
-            </g>
-            <g>
-              <rect x="690" y="10" width="140" height="20" fill="#f3f4f6" rx="6" />
-              <text fill={stageColors?.MEM ?? "#374151"} xmlSpace="preserve" style={{ whiteSpace: "pre", fontFamily: "monospace", fontWeight: 600, fontSize: 13, letterSpacing: "0em" }} x="700" y="25">{stageLabels?.MEM ?? ""}</text>
-            </g>
-            <g>
-              <rect x="855" y="10" width="140" height="20" fill="#f2f4f6" rx="6" />
-              <text fill={stageColors?.WB ?? "#374151"} xmlSpace="preserve" style={{ whiteSpace: "pre", fontFamily: "monospace", fontWeight: 600, fontSize: 13, letterSpacing: "0em" }} x="865" y="25">{stageLabels?.WB ?? ""}</text>
-            </g>
+            <defs>
+              {STAGE_LABEL_BOXES.map(({ stage, x }) => (
+                <clipPath key={stage} id={`${clipIdPrefix}-${stage}`}>
+                  <rect x={x + 10} y="10" width={STAGE_LABEL_TEXT_WIDTH} height="20" />
+                </clipPath>
+              ))}
+            </defs>
+            {STAGE_LABEL_BOXES.map(({ stage, x, fill }) => (
+              <g key={stage}>
+                <rect x={x} y="10" width="140" height="20" fill={fill} rx="6" />
+                <text
+                  fill={stageColors?.[stage] ?? "#374151"}
+                  xmlSpace="preserve"
+                  clipPath={`url(#${clipIdPrefix}-${stage})`}
+                  style={{ whiteSpace: "pre", fontFamily: "monospace", fontWeight: 600, fontSize: 13, letterSpacing: "0em" }}
+                  x={x + 10}
+                  y="25"
+                >
+                  {stageLabels?.[stage] ?? ""}
+                </text>
+              </g>
+            ))}
           </>
         )}
 

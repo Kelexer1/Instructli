@@ -7,8 +7,6 @@ interface DisassemblyPaneProps {
   instructions: DisassemblyInstruction[];
   justExecutedAddress: number | null;
   nextAddress: number | null;
-  onGoToJustExecuted: () => void;
-  onGoToNext: () => void;
   breakpoints: ReadonlySet<number>;
   onToggleBreakpoint: (address: number) => void;
 }
@@ -21,8 +19,6 @@ export default function DisassemblyPane({
   instructions,
   justExecutedAddress,
   nextAddress,
-  onGoToJustExecuted,
-  onGoToNext,
   breakpoints,
   onToggleBreakpoint,
 }: DisassemblyPaneProps) {
@@ -44,10 +40,7 @@ export default function DisassemblyPane({
           <button
             type="button"
             disabled={justExecutedAddress === null}
-            onClick={() => {
-              goTo(justExecutedAddress);
-              onGoToJustExecuted();
-            }}
+            onClick={() => goTo(justExecutedAddress)}
             className="rounded border border-amber-200 px-2 py-1 text-[11px] text-amber-700 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Just executed
@@ -55,10 +48,7 @@ export default function DisassemblyPane({
           <button
             type="button"
             disabled={nextAddress === null}
-            onClick={() => {
-              goTo(nextAddress);
-              onGoToNext();
-            }}
+            onClick={() => goTo(nextAddress)}
             className="rounded border border-indigo-200 px-2 py-1 text-[11px] text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Next
