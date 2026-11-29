@@ -380,6 +380,7 @@ export default function SandboxModule() {
       setBreakpointAddresses(new Set());
       setAssemblyState('current');
       setLoaded(false);
+      setStatus('Assembly is up to date.');
     } catch (error) {
       setAssemblyState('outdated');
       setStatus(error instanceof Error ? error.message : 'Assembly failed.');
@@ -409,6 +410,7 @@ export default function SandboxModule() {
       resetExecutionCounters();
       blockedActionRef.current = null;
       setLoaded(true);
+      setStatus('Program loaded. Ready to run.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'The program could not be loaded.');
     } finally {
@@ -469,7 +471,7 @@ export default function SandboxModule() {
 
   async function handleExecution(action: () => Promise<number>): Promise<{ stopReason: number; executedAddress: number; currentAddress: number } | null> {
     setBusy(true);
-    setStatus(null);
+    setStatus(action === stepWasm ? null : 'Running…');
     const cacheSim = cacheSimRef.current;
     const readsBefore = cacheSim.accessCount;
     try {
@@ -535,6 +537,8 @@ export default function SandboxModule() {
         setStatus(`Program exited with code ${exitCode}.`);
       } else if (stopReason === WASM_STOP_WAITING_INPUT) {
         setStatus('The program is waiting for input. Enter it in the terminal to continue.');
+      } else if (!stepping) {
+        setStatus('Execution stopped.');
       }
       return { stopReason, executedAddress, currentAddress };
     } catch (error) {
